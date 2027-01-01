@@ -2,7 +2,7 @@ package com.phoneguard.app;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 import android.app.*;
-import android.app.Service; import android.app.admin.DevicePolicyManager; import android.content.*; import android.graphics.*;
+import android.app.Service; import android.content.*; import android.graphics.*;
 import android.location.*; import android.os.*; import android.provider.Settings; import android.service.notification.StatusBarNotification;
 import android.telephony.SmsManager; import android.view.View; import java.util.*;
 import org.junit.*; import org.junit.runner.RunWith; import org.robolectric.*; import org.robolectric.annotation.*; import org.robolectric.shadows.*;
@@ -16,13 +16,11 @@ public class SimTest {
         @Implementation protected void sendMultipartTextMessage(String d, String sc, ArrayList<String> p, ArrayList<PendingIntent> s, ArrayList<PendingIntent> dl) {
             to = d; texts.addAll(p); try { s.get(s.size()-1).send(Activity.RESULT_OK); } catch (Exception e) { throw new RuntimeException(e); } }
     }
-    Application app; DevicePolicyManager dpm; ComponentName admin; List<String> chat = new ArrayList<>();
+    Application app; List<String> chat = new ArrayList<>();
     @Before public void setup() {
         to = null; texts.clear(); LiveService.running = false; down = false;
         app = RuntimeEnvironment.getApplication();
-        dpm = app.getSystemService(DevicePolicyManager.class); admin = new ComponentName(app, AdminReceiver.class);
         SystemClock.setCurrentTimeMillis(1798786800000L);
-        shadowOf(dpm).setActiveAdmin(admin);
         shadowOf(app).grantPermissions("android.permission.RECEIVE_SMS","android.permission.SEND_SMS","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_BACKGROUND_LOCATION","android.permission.POST_NOTIFICATIONS");
         for (String f : new String[]{"android.hardware.telephony","android.hardware.telephony.messaging"}) shadowOf(app.getPackageManager()).setSystemFeature(f, true);
         app.registerReceiver(new BroadcastReceiver(){ public void onReceive(Context c, Intent i){ Bundle b = RemoteInput.getResultsFromIntent(i); if (b!=null) chat.add(""+b.getCharSequence("key")); }}, new IntentFilter("test.REPLY"), Context.RECEIVER_EXPORTED);
@@ -46,7 +44,7 @@ public class SimTest {
     @Test public void rcsFromSavedContact() {
         post("Friend","Find tiger 4821",System.currentTimeMillis(),true); fix();
         System.out.println("CONTACT\n"+log()+"\n"+chat);
-        assertTrue(log().contains("Screen locked")); assertEquals(2, chat.size());
+        assertTrue(log().contains("Phone locked")); assertEquals(2, chat.size());
         assertTrue(chat.get(0).startsWith("Locked")); assertTrue(chat.get(1).contains("q=40.70000,-74.00000"));
         long t = System.currentTimeMillis(); Guard.prefs(app).edit().putLong("last", t - 120000).commit(); t -= 120000;
         post("Friend","Find tiger 4821",t,true); assertEquals("repost must not fire again", 2, chat.size());
@@ -55,7 +53,7 @@ public class SimTest {
     @Test public void rcsFromUnknownNumber() {
         post("(555) 222-3333","FIND Tiger4821",System.currentTimeMillis(),true); fix();
         assertEquals("5552223333", to); assertEquals(2, texts.size()); assertTrue(texts.get(1).contains("maps.google.com")); assertTrue(log().contains("Reply sent"));
-        assertTrue(log().contains("Screen locked"));
+        assertTrue(log().contains("Phone locked"));
     }
     /** Builds a real GSM SMS-DELIVER PDU. */
     Intent sms(String from, String body) {
@@ -70,7 +68,7 @@ public class SimTest {
         Intent i = sms("5552223333","find tiger4821");
         new SmsReceiver(); app.sendBroadcast(i); shadowOf(Looper.getMainLooper()).idle(); fix();
         System.out.println("SMS\n"+log());
-        assertTrue(log().contains("Screen locked")); assertEquals("5552223333", to); assertEquals(2, texts.size()); assertTrue(log().contains("Reply sent"));
+        assertTrue(log().contains("Phone locked")); assertEquals("5552223333", to); assertEquals(2, texts.size()); assertTrue(log().contains("Reply sent"));
     }
     @Test public void smsBlockedFallsBackToChat() {
         down = true;
@@ -99,7 +97,7 @@ public class SimTest {
         LiveService.running = true; post("Friend","Stop tiger4821",System.currentTimeMillis(),true);
         assertEquals(1, chat.size()); assertTrue(chat.get(0).startsWith("Updates stopped")); assertNotNull(shadowOf(app).getNextStoppedService());
     }
-    @Test public void offlineTextArrivesHoursLater() { post("Friend","find tiger4821",System.currentTimeMillis()-5*3600000L,true); assertTrue(log().contains("Screen locked")); }
+    @Test public void offlineTextArrivesHoursLater() { post("Friend","find tiger4821",System.currentTimeMillis()-5*3600000L,true); assertTrue(log().contains("Phone locked")); }
     @Test public void pinOnlyAndGuessLimit() {
         Guard.prefs(app).edit().putString("code","4821").commit(); long t = System.currentTimeMillis() - 60000;
         post("Friend","your bank code is 4821",t,true); post("Friend","4821",t+1,true); assertEquals(0, chat.size());
@@ -136,30 +134,58 @@ public class SimTest {
     @Test public void freezeAndUnlock() {
         Guard.prefs(app).edit().putString("code","Tiger4821").commit();
         post("Friend","find tiger4821",System.currentTimeMillis(),true); fix();
-        assertTrue("frozen after FIND", LockService.frozen(app));
-        org.robolectric.android.controller.ServiceController<LockService> svc = Robolectric.buildService(LockService.class, new Intent(app, LockService.class)).create().startCommand(0,1);
+        assertTrue("frozen after FIND", FreezeService.frozen(app));
+        org.robolectric.android.controller.ServiceController<FreezeService> svc = Robolectric.buildService(FreezeService.class, new Intent(app, FreezeService.class)).create().startCommand(0,1);
         assertNotNull("freeze runs in foreground", shadowOf(svc.get()).getLastForegroundNotification());
+        Intent shown=null; for (Intent x; (x=shadowOf(app).getNextStartedActivity())!=null; ) if (x.getComponent()!=null && x.getComponent().getClassName().equals(LockScreenActivity.class.getName())) shown=x;
+        assertNotNull("lock screen shown", shown);
         app.sendBroadcast(new Intent(Intent.ACTION_SCREEN_ON)); shadowOf(Looper.getMainLooper()).idle(); // must not crash while frozen
         long t = System.currentTimeMillis()+70000;
         post("Friend","unlock tiger4821",t,true);
-        assertFalse("unfrozen after UNLOCK", LockService.frozen(app));
+        assertFalse("unfrozen after UNLOCK", FreezeService.frozen(app));
         assertTrue(log().contains("Unlocked"));
-        assertEquals("stops itself once unfrozen", Service.START_NOT_STICKY, svc.get().onStartCommand(new Intent(app, LockService.class),0,2));
+        assertEquals("stops itself once unfrozen", Service.START_NOT_STICKY, svc.get().onStartCommand(new Intent(app, FreezeService.class),0,2));
     }
     @Test public void bootClearsFreeze() {
         Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).commit();
         new BootReceiver().onReceive(app, new Intent(Intent.ACTION_BOOT_COMPLETED));
-        assertFalse("reboot must clear freeze", LockService.frozen(app));
+        assertFalse("reboot must clear freeze", FreezeService.frozen(app));
         assertTrue(log().contains("Freeze cleared by restart"));
     }
     @Test public void freezeAutoReleases() {
         Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true)
-            .putLong("frozenSince", System.currentTimeMillis() - LockService.FREEZE_MAX_MS - 1000).commit();
-        int r = Robolectric.buildService(LockService.class, new Intent(app, LockService.class)).create().get()
-            .onStartCommand(new Intent(app, LockService.class), 0, 1);
+            .putLong("frozenSince", System.currentTimeMillis() - FreezeService.FREEZE_MAX_MS - 1000).commit();
+        int r = Robolectric.buildService(FreezeService.class, new Intent(app, FreezeService.class)).create().get()
+            .onStartCommand(new Intent(app, FreezeService.class), 0, 1);
         assertEquals(Service.START_NOT_STICKY, r);
-        assertFalse("expired freeze releases", LockService.frozen(app));
+        assertFalse("expired freeze releases", FreezeService.frozen(app));
         assertTrue(log().contains("released automatically"));
+    }
+    private static <T extends android.view.View> T find(android.view.View v, Class<T> k) {
+        if (k.isInstance(v)) return k.cast(v);
+        if (v instanceof android.view.ViewGroup) { android.view.ViewGroup g=(android.view.ViewGroup)v; for (int i=0;i<g.getChildCount();i++){ T r=find(g.getChildAt(i),k); if(r!=null) return r; } }
+        return null;
+    }
+    @Test public void lockScreenCodeUnlocks() {
+        Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).commit();
+        org.robolectric.android.controller.ActivityController<LockScreenActivity> a = Robolectric.buildActivity(LockScreenActivity.class).setup();
+        android.view.View root = a.get().getWindow().getDecorView();
+        android.widget.EditText box = find(root, android.widget.EditText.class);
+        android.widget.Button go = find(root, android.widget.Button.class);
+        assertNotNull(box); assertNotNull(go);
+        box.setText("wrong"); go.performClick(); assertTrue("wrong code keeps it frozen", FreezeService.frozen(app));
+        box.setText("tiger 4821"); go.performClick(); // spaces/caps ignored
+        assertFalse("correct code unlocks", FreezeService.frozen(app));
+        assertTrue(a.get().isFinishing());
+        assertTrue(log().contains("Unlocked with the code on the phone"));
+    }
+    @Test public void textUnlockClosesLockScreen() {
+        Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).commit();
+        org.robolectric.android.controller.ActivityController<LockScreenActivity> a = Robolectric.buildActivity(LockScreenActivity.class).setup();
+        assertFalse(a.get().isFinishing());
+        post("Friend","unlock tiger4821",System.currentTimeMillis(),true); shadowOf(Looper.getMainLooper()).idle();
+        assertFalse(FreezeService.frozen(app));
+        assertTrue("UNLOCK text closes the lock screen", a.get().isFinishing());
     }
     @Test public void wrongCodeAndNormalTextsDoNothing() {
         post("Friend","FIND tiger4822",System.currentTimeMillis(),true); post("Friend","happy new year",System.currentTimeMillis(),true); fix();

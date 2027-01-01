@@ -3,8 +3,6 @@ package com.phoneguard.app;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.app.admin.DevicePolicyManager;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -76,8 +74,8 @@ final class Guard {
             return false;
         }
         if (Command.unlocks(body, code)) {
-            boolean was = LockService.frozen(c) || LiveService.running;
-            LockService.unfreeze(c);
+            boolean was = FreezeService.frozen(c) || LiveService.running;
+            FreezeService.unfreeze(c);
             if (LiveService.running) c.stopService(new Intent(c, LiveService.class));
             log(c, was ? "Unlocked by " + how + "; location sharing stopped" : "Unlock received (nothing was active)");
             replier.send(was ? "Unlocked. Phone usable again and location sharing stopped."
@@ -101,41 +99,25 @@ final class Guard {
             return false;
         }
         if (!Command.isNew(messageTime, prefs(c).getLong("last", 0), System.currentTimeMillis())) return false;
-        boolean locked = lock(c); // Before anything else, so nothing can delay it.
-        long ms = SystemClock.elapsedRealtime() - received;
         prefs(c).edit().putLong("last", System.currentTimeMillis()).apply();
         log(c, "Command received by " + how);
-        if (locked) log(c, String.format(Locale.US, "Screen locked %.2f seconds after the text arrived", ms / 1000.0));
-        LockService.freeze(c); // Keep re-locking until UNLOCK arrives.
-        respond(c, locked, replier, timeout, done);
+        FreezeService.freeze(c); // Shows the app's lock screen until UNLOCK or the code is typed.
+        respond(c, true, replier, timeout, done);
         LiveService.start(c, replier);
         return true;
     }
 
     static void run(Context c, Replier replier, long timeout, Runnable done) {
-        boolean locked = lock(c);
-        if (locked) log(c, "Screen locked");
-        respond(c, locked, replier, timeout, done);
+        respond(c, false, replier, timeout, done); // in-app test: locate only, never freezes the phone
     }
 
-    private static void respond(Context c, boolean locked, Replier replier, long timeout, Runnable done) {
-        if (!locked) log(c, "Could not lock the screen");
+    private static void respond(Context c, boolean froze, Replier replier, long timeout, Runnable done) {
+        if (froze) log(c, "Phone locked");
         notifyUser(c);
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
-        replier.send((locked ? "Locked & frozen" : "NOT locked") + ", " + battery(c) + "%. "
+        replier.send((froze ? "Locked & frozen" : "Test") + ", " + battery(c) + "%. "
                 + describe("Last seen", lastKnown(lm)));
         requestFresh(c, lm, replier, timeout, done);
-    }
-
-    private static boolean lock(Context c) {
-        DevicePolicyManager dpm = (DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);
-        try {
-            if (!dpm.isAdminActive(new ComponentName(c, AdminReceiver.class))) return false;
-            dpm.lockNow();
-            return true;
-        } catch (SecurityException e) {
-            return false;
-        }
     }
 
     private static Location lastKnown(LocationManager lm) {

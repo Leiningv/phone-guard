@@ -11,8 +11,8 @@ public class BootReceiver extends BroadcastReceiver {
         String a = i.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(a)
                 || "android.intent.action.QUICKBOOT_POWERON".equals(a)) {
-            if (LockService.frozen(c)) {
-                LockService.unfreeze(c);
+            if (FreezeService.frozen(c)) {
+                FreezeService.unfreeze(c);
                 Guard.log(c, "Freeze cleared by restart");
             }
         }
