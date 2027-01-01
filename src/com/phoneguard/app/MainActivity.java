@@ -163,6 +163,18 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { doStep(nextStep); }
         });
 
+        if (LockService.frozen(this)) {
+            LinearLayout fz = card(AMBER);
+            label(fz, "Frozen", 22, 0xFFFFFFFF, true, 0);
+            label(fz, "The phone keeps locking. Text UNLOCK " + code() + " to unfreeze it.", 15, 0xFFFFFFFF, false, 6);
+            button(fz, "Unfreeze now", 0xFFFFFFFF, AMBER, new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    LockService.unfreeze(getApplicationContext());
+                    page.postDelayed(new Runnable() { @Override public void run() { render(); } }, 300);
+                }
+            });
+        }
+
         if (LiveService.running) {
             LinearLayout live = card(card);
             label(live, "Sharing live location", 18, text, true, 0);
@@ -181,7 +193,7 @@ public class MainActivity extends Activity {
             label(how, "Text this to your number from any phone:", 15, muted, false, 6);
             TextView command = label(how, "FIND " + code(), 22, accent, true, 10);
             command.setTextIsSelectable(true);
-            label(how, "It locks, then sends its location every 2 minutes for an hour. To end that, text STOP " + code() + ".", 14, muted, false, 8);
+            label(how, "It locks and freezes the phone, then texts its location every 2 minutes. Text UNLOCK " + code() + " to unfreeze, STOP " + code() + " to end updates.", 14, muted, false, 8);
             link(how, "Change PIN or code", new View.OnClickListener() {
                 @Override public void onClick(View v) { editCode(); }
             });

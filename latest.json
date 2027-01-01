@@ -1,6 +1,6 @@
 {
-  "versionCode": 8,
-  "versionName": "2.4",
-  "notes": "Tells you when an update is finished. Shows the exact text to stop live location.",
-  "sha256": "cb01000edbbed7e5876d9fb035983b42f0993bd4bd33ba0555ba034495cdddb1"
+  "versionCode": 9,
+  "versionName": "2.5",
+  "notes": "Freeze mode: the phone stays locked until you text UNLOCK and your code. No server; location comes by text.",
+  "sha256": "b560ad787751f10880d0e0ba5acc6d3b787a9b6c378e5a53808f4c3712210b04"
 }

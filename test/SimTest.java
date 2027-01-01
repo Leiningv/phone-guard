@@ -1,7 +1,8 @@
 package com.phoneguard.app;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
-import android.app.*; import android.app.admin.DevicePolicyManager; import android.content.*; import android.graphics.*;
+import android.app.*;
+import android.app.Service; import android.app.admin.DevicePolicyManager; import android.content.*; import android.graphics.*;
 import android.location.*; import android.os.*; import android.provider.Settings; import android.service.notification.StatusBarNotification;
 import android.telephony.SmsManager; import android.view.View; import java.util.*;
 import org.junit.*; import org.junit.runner.RunWith; import org.robolectric.*; import org.robolectric.annotation.*; import org.robolectric.shadows.*;
@@ -80,7 +81,9 @@ public class SimTest {
     void minutes(int m) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(m)); }
     @Test public void liveUpdates() {
         post("Friend","tiger4821",System.currentTimeMillis(),true); fix(); assertEquals(2, chat.size());
-        Intent i = shadowOf(app).getNextStartedService(); assertEquals(LiveService.class.getName(), i.getComponent().getClassName());
+        Intent i = null; // freeze service starts first; find the LiveService start
+        for (Intent x; (x = shadowOf(app).getNextStartedService()) != null; ) if (x.getComponent().getClassName().equals(LiveService.class.getName())) { i = x; break; }
+        assertNotNull("LiveService started", i);
         org.robolectric.android.controller.ServiceController<LiveService> c = Robolectric.buildService(LiveService.class, i).create().startCommand(0,1);
         assertTrue(LiveService.running); assertNotNull(shadowOf(c.get()).getLastForegroundNotification());
         for (int k=1;k<=3;k++) { move(40.7+k*0.01); minutes(2); assertEquals(2+k, chat.size()); }
@@ -129,6 +132,19 @@ public class SimTest {
         new UpdateReceiver().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
         Notification n = shadowOf(app.getSystemService(NotificationManager.class)).getNotification(3);
         assertEquals("You now have version " + Updater.versionName(app), n.extras.getString("android.text"));
+    }
+    @Test public void freezeAndUnlock() {
+        Guard.prefs(app).edit().putString("code","Tiger4821").commit();
+        post("Friend","find tiger4821",System.currentTimeMillis(),true); fix();
+        assertTrue("frozen after FIND", LockService.frozen(app));
+        org.robolectric.android.controller.ServiceController<LockService> svc = Robolectric.buildService(LockService.class, new Intent(app, LockService.class)).create().startCommand(0,1);
+        assertNotNull("freeze runs in foreground", shadowOf(svc.get()).getLastForegroundNotification());
+        app.sendBroadcast(new Intent(Intent.ACTION_SCREEN_ON)); shadowOf(Looper.getMainLooper()).idle(); // must not crash while frozen
+        long t = System.currentTimeMillis()+70000;
+        post("Friend","unlock tiger4821",t,true);
+        assertFalse("unfrozen after UNLOCK", LockService.frozen(app));
+        assertTrue(log().contains("Unlocked"));
+        assertEquals("stops itself once unfrozen", Service.START_NOT_STICKY, svc.get().onStartCommand(new Intent(app, LockService.class),0,2));
     }
     @Test public void wrongCodeAndNormalTextsDoNothing() {
         post("Friend","FIND tiger4822",System.currentTimeMillis(),true); post("Friend","happy new year",System.currentTimeMillis(),true); fix();

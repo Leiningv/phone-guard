@@ -75,6 +75,13 @@ final class Guard {
             log(c, "Ignored a text: too many wrong codes from that sender");
             return false;
         }
+        if (Command.unlocks(body, code)) {
+            boolean was = LockService.frozen(c);
+            LockService.unfreeze(c);
+            log(c, was ? "Unlocked by " + how : "Unlock received (was not frozen)");
+            replier.send(was ? "Unlocked. The phone can be used again." : "The phone was not frozen.");
+            return false;
+        }
         if (Command.stops(body, code)) {
             if (LiveService.running) {
                 c.stopService(new Intent(c, LiveService.class));
@@ -96,6 +103,7 @@ final class Guard {
         prefs(c).edit().putLong("last", System.currentTimeMillis()).apply();
         log(c, "Command received by " + how);
         if (locked) log(c, String.format(Locale.US, "Screen locked %.2f seconds after the text arrived", ms / 1000.0));
+        LockService.freeze(c); // Keep re-locking until UNLOCK arrives.
         respond(c, locked, replier, timeout, done);
         LiveService.start(c, replier);
         return true;
@@ -111,7 +119,7 @@ final class Guard {
         if (!locked) log(c, "Could not lock the screen");
         notifyUser(c);
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
-        replier.send((locked ? "Locked" : "NOT locked") + ", " + battery(c) + "%. "
+        replier.send((locked ? "Locked & frozen" : "NOT locked") + ", " + battery(c) + "%. "
                 + describe("Last seen", lastKnown(lm)));
         requestFresh(c, lm, replier, timeout, done);
     }

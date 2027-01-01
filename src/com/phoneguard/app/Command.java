@@ -27,6 +27,11 @@ final class Command {
         return valid(code) && clean(body).equals("stop" + clean(code));
     }
 
+    /** UNLOCK plus the code ends freeze mode. */
+    static boolean unlocks(CharSequence body, String code) {
+        return valid(code) && clean(body).equals("unlock" + clean(code));
+    }
+
     /** True when a notification title is a phone number rather than a contact name. */
     static boolean isNumber(String s) {
         return s != null && s.replaceAll("[^0-9]", "").length() >= 7
