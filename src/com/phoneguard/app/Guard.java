@@ -74,12 +74,11 @@ final class Guard {
             return false;
         }
         if (Command.unlocks(body, code)) {
-            boolean was = FreezeService.frozen(c) || LiveService.running;
-            FreezeService.unfreeze(c);
+            boolean was = LiveService.running;
             if (LiveService.running) c.stopService(new Intent(c, LiveService.class));
-            log(c, was ? "Unlocked by " + how + "; location sharing stopped" : "Unlock received (nothing was active)");
-            replier.send(was ? "Unlocked. Phone usable again and location sharing stopped."
-                    : "Nothing was active.");
+            log(c, was ? "Location sharing stopped by " + how : "Unlock received (nothing was active)");
+            replier.send(was ? "Location sharing stopped. Open the phone with your PIN."
+                    : "Nothing active. Open the phone with your PIN.");
             return false;
         }
         if (Command.stops(body, code)) {
@@ -101,22 +100,36 @@ final class Guard {
         if (!Command.isNew(messageTime, prefs(c).getLong("last", 0), System.currentTimeMillis())) return false;
         prefs(c).edit().putLong("last", System.currentTimeMillis()).apply();
         log(c, "Command received by " + how);
-        FreezeService.freeze(c); // Shows the app's lock screen until UNLOCK or the code is typed.
-        respond(c, true, replier, timeout, done);
+        boolean locked = lock(c); // Android's real, secure lock screen.
+        respond(c, locked, replier, timeout, done);
         LiveService.start(c, replier);
         return true;
     }
 
     static void run(Context c, Replier replier, long timeout, Runnable done) {
-        respond(c, false, replier, timeout, done); // in-app test: locate only, never freezes the phone
+        respond(c, false, replier, timeout, done); // in-app test: locate only, never locks the phone
     }
 
-    private static void respond(Context c, boolean froze, Replier replier, long timeout, Runnable done) {
-        if (froze) log(c, "Phone locked");
+    /** Locks the phone's real screen via device admin. Returns false if admin isn't granted. */
+    private static boolean lock(Context c) {
+        android.app.admin.DevicePolicyManager dpm =
+                (android.app.admin.DevicePolicyManager) c.getSystemService(Context.DEVICE_POLICY_SERVICE);
+        android.content.ComponentName admin = new android.content.ComponentName(c, AdminReceiver.class);
+        try {
+            if (!dpm.isAdminActive(admin)) return false;
+            dpm.lockNow();
+            return true;
+        } catch (SecurityException e) {
+            return false;
+        }
+    }
+
+    private static void respond(Context c, boolean locked, Replier replier, long timeout, Runnable done) {
+        log(c, locked ? "Phone locked" : "Could not lock (allow the lock-screen permission)");
         notifyUser(c);
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
         // One text: status + the best location we can get (a fresh fix, or the last known if none in time).
-        String header = (froze ? "Locked & frozen" : "Test") + ", " + battery(c) + "%. ";
+        String header = (locked ? "Locked" : "Lock failed") + ", " + battery(c) + "%. ";
         requestFresh(c, lm, replier, header, lastKnown(lm), timeout, done);
     }
 

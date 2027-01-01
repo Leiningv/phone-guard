@@ -33,8 +33,8 @@ public class MainActivity extends Activity {
     private static final String BACKGROUND = "android.permission.ACCESS_BACKGROUND_LOCATION";
     private static final int BLUE = 0xFF1B66E5, GREEN = 0xFF1A7F4B, AMBER = 0xFFB25E00;
     private static final String[] STEPS = {"Choose your PIN or code", "Allow texts and location",
-            "Allow location all the time", "Show lock screen over apps", "Allow reading chat texts",
-            "Keep running in background", "Silence calls & notifications when locked"};
+            "Allow location all the time", "Allow locking the screen", "Allow reading chat texts",
+            "Keep running in background"};
     private int bg, card, text, muted, accent;
     private LinearLayout page;
 
@@ -80,12 +80,11 @@ public class MainActivity extends Activity {
             case 1: return granted(Manifest.permission.RECEIVE_SMS) && granted(Manifest.permission.SEND_SMS)
                     && granted(Manifest.permission.ACCESS_FINE_LOCATION);
             case 2: return granted(BACKGROUND);
-            case 3: return Settings.canDrawOverlays(this);
+            case 3: return ((android.app.admin.DevicePolicyManager) getSystemService(DEVICE_POLICY_SERVICE))
+                    .isAdminActive(new android.content.ComponentName(this, AdminReceiver.class));
             case 4: return Guard.chatEnabled(this);
-            case 5: return ((PowerManager) getSystemService(POWER_SERVICE))
+            default: return ((PowerManager) getSystemService(POWER_SERVICE))
                     .isIgnoringBatteryOptimizations(getPackageName());
-            default: return ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
-                    .isNotificationPolicyAccessGranted();
         }
     }
 
@@ -98,14 +97,15 @@ public class MainActivity extends Activity {
             case 2:
                 if (stepDone(1)) requestPermissions(new String[]{BACKGROUND}, 2); else doStep(1);
                 break;
-            case 3: toast("Turn on \u201cAllow display over other apps\u201d for Phone Guard");
-                startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); break;
+            case 3: startActivity(new Intent(android.app.admin.DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN)
+                    .putExtra(android.app.admin.DevicePolicyManager.EXTRA_DEVICE_ADMIN,
+                            new android.content.ComponentName(this, AdminReceiver.class))
+                    .putExtra(android.app.admin.DevicePolicyManager.EXTRA_ADD_EXPLANATION,
+                            "Lets Phone Guard lock the screen when you text your code.")); break;
             case 4: toast("Turn on Phone Guard in this list");
                 startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); break;
-            case 5: startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:" + getPackageName()))); break;
-            default: toast("Allow Phone Guard to turn on Do Not Disturb");
-                startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
+            default: startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName())));
         }
     }
 
@@ -165,18 +165,6 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { doStep(nextStep); }
         });
 
-        if (FreezeService.frozen(this)) {
-            LinearLayout fz = card(AMBER);
-            label(fz, "Frozen", 22, 0xFFFFFFFF, true, 0);
-            label(fz, "The phone keeps locking. Text UNLOCK " + code() + " to unfreeze, or just restart the phone. It also unfreezes on its own after 1 hour.", 15, 0xFFFFFFFF, false, 6);
-            button(fz, "Unfreeze now", 0xFFFFFFFF, AMBER, new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    FreezeService.unfreeze(getApplicationContext());
-                    page.postDelayed(new Runnable() { @Override public void run() { render(); } }, 300);
-                }
-            });
-        }
-
         if (LiveService.running) {
             LinearLayout live = card(card);
             label(live, "Sharing live location", 18, text, true, 0);
@@ -195,7 +183,7 @@ public class MainActivity extends Activity {
             label(how, "Text this to your number from any phone:", 15, muted, false, 6);
             TextView command = label(how, "LOCK " + code(), 22, accent, true, 10);
             command.setTextIsSelectable(true);
-            label(how, "Locks & freezes the phone and texts its location. Get back in: text UNLOCK " + code() + ", type the code, or restart.", 13, muted, false, 6);
+            label(how, "Locks the screen and texts its location. Open it again with your PIN/fingerprint. Text UNLOCK " + code() + " to stop the location texts.", 13, muted, false, 6);
             LinearLayout links = new LinearLayout(this);
             LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2); links.setLayoutParams(llp);
             how.addView(links);

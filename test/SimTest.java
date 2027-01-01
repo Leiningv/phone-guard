@@ -2,7 +2,7 @@ package com.phoneguard.app;
 import static org.junit.Assert.*;
 import static org.robolectric.Shadows.shadowOf;
 import android.app.*;
-import android.app.Service; import android.content.*; import android.graphics.*;
+import android.app.Service; import android.app.admin.DevicePolicyManager; import android.content.*; import android.graphics.*;
 import android.location.*; import android.os.*; import android.provider.Settings; import android.service.notification.StatusBarNotification;
 import android.telephony.SmsManager; import android.view.View; import java.util.*;
 import org.junit.*; import org.junit.runner.RunWith; import org.robolectric.*; import org.robolectric.annotation.*; import org.robolectric.shadows.*;
@@ -16,10 +16,11 @@ public class SimTest {
         @Implementation protected void sendMultipartTextMessage(String d, String sc, ArrayList<String> p, ArrayList<PendingIntent> s, ArrayList<PendingIntent> dl) {
             to = d; texts.addAll(p); try { s.get(s.size()-1).send(Activity.RESULT_OK); } catch (Exception e) { throw new RuntimeException(e); } }
     }
-    Application app; List<String> chat = new ArrayList<>();
+    Application app; DevicePolicyManager dpm; ComponentName admin; List<String> chat = new ArrayList<>();
     @Before public void setup() {
         to = null; texts.clear(); LiveService.running = false; down = false;
         app = RuntimeEnvironment.getApplication();
+        dpm = app.getSystemService(DevicePolicyManager.class); admin = new ComponentName(app, AdminReceiver.class); shadowOf(dpm).setActiveAdmin(admin);
         SystemClock.setCurrentTimeMillis(1798786800000L);
         shadowOf(app).grantPermissions("android.permission.RECEIVE_SMS","android.permission.SEND_SMS","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_BACKGROUND_LOCATION","android.permission.POST_NOTIFICATIONS");
         for (String f : new String[]{"android.hardware.telephony","android.hardware.telephony.messaging"}) shadowOf(app.getPackageManager()).setSystemFeature(f, true);
@@ -131,46 +132,16 @@ public class SimTest {
         Notification n = shadowOf(app.getSystemService(NotificationManager.class)).getNotification(3);
         assertEquals("You now have version " + Updater.versionName(app), n.extras.getString("android.text"));
     }
-    @Test public void freezeAndUnlock() {
+    @Test public void lockAndStop() {
         Guard.prefs(app).edit().putString("code","Tiger4821").commit();
         post("Friend","lock tiger4821",System.currentTimeMillis(),true); fix();
-        assertTrue("frozen after LOCK", FreezeService.frozen(app));
+        assertTrue(log().contains("Phone locked"));
         LiveService.running = true;
         long t = System.currentTimeMillis()+70000;
         post("Friend","unlock tiger4821",t,true);
-        assertFalse("unfrozen after UNLOCK", FreezeService.frozen(app));
-        boolean stoppedLive=false; for (Intent x; (x=shadowOf(app).getNextStoppedService())!=null; ) if (x.getComponent()!=null && x.getComponent().getClassName().equals(LiveService.class.getName())) stoppedLive=true;
-        assertTrue("UNLOCK stops location", stoppedLive);
-        assertTrue(log().contains("location sharing stopped")); LiveService.running=false;
-    }
-    @Test public void bootClearsFreeze() {
-        Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).commit();
-        new BootReceiver().onReceive(app, new Intent(Intent.ACTION_BOOT_COMPLETED));
-        assertFalse("reboot must clear freeze", FreezeService.frozen(app));
-        assertTrue(log().contains("Freeze cleared by restart"));
-    }
-    @Test public void freezeAutoReleases() {
-        Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true)
-            .putLong("frozenSince", System.currentTimeMillis() - FreezeService.FREEZE_MAX_MS - 1000).commit();
-        int r = Robolectric.buildService(FreezeService.class, new Intent(app, FreezeService.class)).create().get()
-            .onStartCommand(new Intent(app, FreezeService.class), 0, 1);
-        assertEquals(Service.START_NOT_STICKY, r);
-        assertFalse("expired freeze releases", FreezeService.frozen(app));
-        assertTrue(log().contains("released automatically"));
-    }
-    private static <T extends android.view.View> T find(android.view.View v, Class<T> k) {
-        if (k.isInstance(v)) return k.cast(v);
-        if (v instanceof android.view.ViewGroup) { android.view.ViewGroup g=(android.view.ViewGroup)v; for (int i=0;i<g.getChildCount();i++){ T r=find(g.getChildAt(i),k); if(r!=null) return r; } }
-        return null;
-    }
-    @Test public void dndWhileFrozen() {
-        android.app.NotificationManager nm = app.getSystemService(android.app.NotificationManager.class);
-        shadowOf(nm).setNotificationPolicyAccessGranted(true);
-        Guard.prefs(app).edit().putString("code","Tiger4821").commit();
-        FreezeService.freeze(app);
-        assertEquals(android.app.NotificationManager.INTERRUPTION_FILTER_NONE, nm.getCurrentInterruptionFilter());
-        FreezeService.unfreeze(app);
-        assertEquals(android.app.NotificationManager.INTERRUPTION_FILTER_ALL, nm.getCurrentInterruptionFilter());
+        boolean stopped=false; for (Intent x; (x=shadowOf(app).getNextStoppedService())!=null; ) if (x.getComponent()!=null && x.getComponent().getClassName().equals(LiveService.class.getName())) stopped=true;
+        assertTrue("UNLOCK stops location", stopped);
+        assertTrue(log().contains("Location sharing stopped")); LiveService.running=false;
     }
     @Test public void wrongCodeAndNormalTextsDoNothing() {
         post("Friend","FIND tiger4822",System.currentTimeMillis(),true); post("Friend","happy new year",System.currentTimeMillis(),true); fix();

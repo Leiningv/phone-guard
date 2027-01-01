@@ -1,6 +1,6 @@
 {
-  "versionCode": 17,
-  "versionName": "5.0",
-  "notes": "Stronger lock that floats over home, recents and the shade (hides your screen, notifications and settings). One location text instead of two. Compact layout, less scrolling.",
-  "sha256": "46079d545d05aa6f3a4853d4f14e8da14a3d0feb5e921ee6a27f50c140b06365"
+  "versionCode": 18,
+  "versionName": "6.0",
+  "notes": "LOCK now locks Android\u2019s real, secure lock screen \u2014 nothing gets past it without your PIN. Open with your PIN/fingerprint; UNLOCK text stops location. No overlay, no wipe.",
+  "sha256": "5558770d38305408f13211205274e0aa8b7c37b4774d95ed50cfbc4cd46be9ca"
 }
