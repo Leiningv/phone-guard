@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Phone Guard</string>
+    <style name="Guard" parent="android:Theme.Material.Light.NoActionBar"><item name="android:colorAccent">#1B66E5</item></style>
+</resources>

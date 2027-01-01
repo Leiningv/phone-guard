@@ -1,0 +1,143 @@
+package com.phoneguard.app;
+import static org.junit.Assert.*;
+import static org.robolectric.Shadows.shadowOf;
+import android.app.*; import android.app.admin.DevicePolicyManager; import android.content.*; import android.graphics.*;
+import android.location.*; import android.os.*; import android.provider.Settings; import android.service.notification.StatusBarNotification;
+import android.telephony.SmsManager; import android.view.View; import java.util.*;
+import org.junit.*; import org.junit.runner.RunWith; import org.robolectric.*; import org.robolectric.annotation.*; import org.robolectric.shadows.*;
+
+@RunWith(RobolectricTestRunner.class) @Config(sdk = 36, shadows = SimTest.Sms.class, qualifiers = "w411dp-h891dp-420dpi") @GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class SimTest {
+    static String to; static List<String> texts = new ArrayList<>(); static boolean down;
+    /** Stand-in for the phone network, which the simulator lacks. */
+    @Implements(SmsManager.class) public static class Sms extends ShadowSmsManager {
+        @Implementation protected ArrayList<String> divideMessage(String t) { if (down) throw new UnsupportedOperationException(); return new ArrayList<>(Arrays.asList(t)); }
+        @Implementation protected void sendMultipartTextMessage(String d, String sc, ArrayList<String> p, ArrayList<PendingIntent> s, ArrayList<PendingIntent> dl) {
+            to = d; texts.addAll(p); try { s.get(s.size()-1).send(Activity.RESULT_OK); } catch (Exception e) { throw new RuntimeException(e); } }
+    }
+    Application app; DevicePolicyManager dpm; ComponentName admin; List<String> chat = new ArrayList<>();
+    @Before public void setup() {
+        to = null; texts.clear(); LiveService.running = false; down = false;
+        app = RuntimeEnvironment.getApplication();
+        dpm = app.getSystemService(DevicePolicyManager.class); admin = new ComponentName(app, AdminReceiver.class);
+        SystemClock.setCurrentTimeMillis(1798786800000L);
+        shadowOf(dpm).setActiveAdmin(admin);
+        shadowOf(app).grantPermissions("android.permission.RECEIVE_SMS","android.permission.SEND_SMS","android.permission.ACCESS_FINE_LOCATION","android.permission.ACCESS_COARSE_LOCATION","android.permission.ACCESS_BACKGROUND_LOCATION","android.permission.POST_NOTIFICATIONS");
+        for (String f : new String[]{"android.hardware.telephony","android.hardware.telephony.messaging"}) shadowOf(app.getPackageManager()).setSystemFeature(f, true);
+        app.registerReceiver(new BroadcastReceiver(){ public void onReceive(Context c, Intent i){ Bundle b = RemoteInput.getResultsFromIntent(i); if (b!=null) chat.add(""+b.getCharSequence("key")); }}, new IntentFilter("test.REPLY"), Context.RECEIVER_EXPORTED);
+        // state left by the old version: number box still filled in
+        Guard.prefs(app).edit().putString("number","+15550001111").putString("code","Tiger4821").putString("log","old").commit();
+        shadowOf(app.getSystemService(LocationManager.class)).setProviderEnabled("gps", true);
+    }
+    void fix() { Location l = new Location("gps"); l.setLatitude(40.7); l.setLongitude(-74.0); l.setAccuracy(12); l.setTime(System.currentTimeMillis()); l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+        shadowOf(app.getSystemService(LocationManager.class)).simulateLocation(l); shadowOf(Looper.getMainLooper()).idle(); }
+    void post(String title, String body, long time, boolean reply) {
+        Intent ri = new Intent("test.REPLY").setPackage(app.getPackageName());
+        Notification.Builder b = new Notification.Builder(app,"x").setSmallIcon(R.drawable.shield).setContentTitle(title).setContentText(body)
+            .setStyle(new Notification.MessagingStyle(new Person.Builder().setName("Me").build()).addMessage(body, time, new Person.Builder().setName(title).build()));
+        if (reply) b.addAction(new Notification.Action.Builder(null,"Reply",PendingIntent.getBroadcast(app,1,ri,PendingIntent.FLAG_MUTABLE)).addRemoteInput(new RemoteInput.Builder("key").build()).build());
+        ChatListener l = Robolectric.buildService(ChatListener.class).get();
+        l.onNotificationPosted(new StatusBarNotification("com.google.android.apps.messaging","com.google.android.apps.messaging",1,null,1,1,0,b.build(),android.os.Process.myUserHandle(),time));
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+    String log() { return Guard.prefs(app).getString("activity",""); }
+
+    @Test public void rcsFromSavedContact() {
+        post("Friend","Find tiger 4821",System.currentTimeMillis(),true); fix();
+        System.out.println("CONTACT\n"+log()+"\n"+chat);
+        assertTrue(log().contains("Screen locked")); assertEquals(2, chat.size());
+        assertTrue(chat.get(0).startsWith("Phone locked.")); assertTrue(chat.get(1).contains("q=40.700000,-74.000000"));
+        long t = System.currentTimeMillis(); Guard.prefs(app).edit().putLong("last", t - 120000).commit(); t -= 120000;
+        post("Friend","Find tiger 4821",t,true); assertEquals("repost must not fire again", 2, chat.size());
+        post("Friend","FINDTIGER4821",System.currentTimeMillis(),true); assertEquals("second command must work", 3, chat.size());
+    }
+    @Test public void rcsFromUnknownNumber() {
+        post("(555) 222-3333","FIND Tiger4821",System.currentTimeMillis(),true); fix();
+        assertEquals("5552223333", to); assertEquals(2, texts.size()); assertTrue(texts.get(1).contains("maps.google.com")); assertTrue(log().contains("Reply sent"));
+        assertTrue(log().contains("Screen locked"));
+    }
+    /** Builds a real GSM SMS-DELIVER PDU. */
+    Intent sms(String from, String body) {
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        o.write(0); o.write(4); o.write(from.length()); o.write(0x81);
+        for (int i=0;i<from.length();i+=2) o.write(((i+1<from.length()?from.charAt(i+1)-48:15)<<4)|(from.charAt(i)-48));
+        o.write(0); o.write(8); for (int x : new int[]{0x72,0x10,0x10,0x10,0,0,0}) o.write(x);
+        byte[] u = body.getBytes(java.nio.charset.StandardCharsets.UTF_16BE); o.write(u.length); o.write(u,0,u.length);
+        return new Intent("android.provider.Telephony.SMS_RECEIVED").setPackage(app.getPackageName()).putExtra("pdus", new Object[]{o.toByteArray()}).putExtra("format","3gpp");
+    }
+    @Test public void plainSms() throws Exception {
+        Intent i = sms("5552223333","find tiger4821");
+        new SmsReceiver(); app.sendBroadcast(i); shadowOf(Looper.getMainLooper()).idle(); fix();
+        System.out.println("SMS\n"+log());
+        assertTrue(log().contains("Screen locked")); assertEquals("5552223333", to); assertEquals(2, texts.size()); assertTrue(log().contains("Reply sent"));
+    }
+    @Test public void smsBlockedFallsBackToChat() {
+        down = true;
+        post("(555) 222-3333","tiger4821",System.currentTimeMillis(),true); fix(); assertEquals(2, chat.size());
+    }
+    void move(double lat) { Location l = new Location("gps"); l.setLatitude(lat); l.setLongitude(-74.0); l.setAccuracy(10); l.setTime(System.currentTimeMillis()); l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+        shadowOf(app.getSystemService(LocationManager.class)).simulateLocation(l); shadowOf(Looper.getMainLooper()).idle(); }
+    void minutes(int m) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(m)); }
+    @Test public void liveUpdates() {
+        post("Friend","tiger4821",System.currentTimeMillis(),true); fix(); assertEquals(2, chat.size());
+        Intent i = shadowOf(app).getNextStartedService(); assertEquals(LiveService.class.getName(), i.getComponent().getClassName());
+        org.robolectric.android.controller.ServiceController<LiveService> c = Robolectric.buildService(LiveService.class, i).create().startCommand(0,1);
+        assertTrue(LiveService.running); assertNotNull(shadowOf(c.get()).getLastForegroundNotification());
+        for (int k=1;k<=3;k++) { move(40.7+k*0.01); minutes(2); assertEquals(2+k, chat.size()); }
+        assertTrue(chat.get(4).startsWith("Live") && chat.get(4).contains("40.73"));
+        minutes(2); minutes(2); assertEquals("quiet while still", 5, chat.size());
+        minutes(6); assertEquals(6, chat.size()); assertTrue(chat.get(5).startsWith("Not moving"));
+        for (int k=0;k<60;k++) { move(41+k*0.01); minutes(1); }
+        assertTrue(chat.get(chat.size()-1).startsWith("Live updates ended")); assertTrue(shadowOf(c.get()).isStoppedBySelf());
+        System.out.println("LIVE "+chat.size()+" messages in an hour; longest "+chat.stream().mapToInt(String::length).max().getAsInt()+" chars\n"+chat.get(3)+"\n"+log());
+        c.destroy(); assertFalse(LiveService.running);
+    }
+    @Test public void stopByText() {
+        LiveService.running = true; post("Friend","Stop tiger4821",System.currentTimeMillis(),true);
+        assertEquals(1, chat.size()); assertTrue(chat.get(0).startsWith("Live updates stopped")); assertNotNull(shadowOf(app).getNextStoppedService());
+    }
+    @Test public void offlineTextArrivesHoursLater() { post("Friend","find tiger4821",System.currentTimeMillis()-5*3600000L,true); assertTrue(log().contains("Screen locked")); }
+    @Test public void pinOnlyAndGuessLimit() {
+        Guard.prefs(app).edit().putString("code","4821").commit(); long t = System.currentTimeMillis() - 60000;
+        post("Friend","your bank code is 4821",t,true); post("Friend","4821",t+1,true); assertEquals(0, chat.size());
+        for (int k=0;k<10;k++) { post("Guesser","FIND 100"+k,t+10+k,true); post("Guesser","FIND 100"+k,t+10+k,true); }
+        post("Guesser","FIND 4821",t+100,true); assertEquals("blocked after 10", 0, chat.size());
+        post("Friend","Find 4821",System.currentTimeMillis(),true); fix(); assertEquals("others still work", 2, chat.size());
+        System.out.println("PIN\n"+log());
+    }
+    @Test public void nineWrongStillOk() { long t = System.currentTimeMillis() - 60000;
+        for (int k=0;k<9;k++) { post("Friend","FIND 100"+k,t+k,true); post("Friend","FIND 100"+k,t+k,true); }
+        post("Friend","Find tiger4821",System.currentTimeMillis(),true); assertEquals(1, chat.size()); }
+    byte[] served = "fake new version".getBytes(); String json;
+    com.sun.net.httpserver.HttpServer server() throws Exception {
+        com.sun.net.httpserver.HttpServer h = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
+        h.createContext("/", x -> { byte[] b = x.getRequestURI().getPath().endsWith(".json") ? json.getBytes() : served; x.sendResponseHeaders(200,b.length); x.getResponseBody().write(b); x.close(); });
+        h.start(); Updater.base = "http://127.0.0.1:"+h.getAddress().getPort()+"/"; return h; }
+    String wait(java.util.function.Consumer<Updater.Result> f) throws Exception { String[] m = {null}; f.accept(t -> m[0] = t); for (int i=0;i<100 && m[0]==null;i++) { Thread.sleep(50); shadowOf(Looper.getMainLooper()).idle(); } return m[0]; }
+    @Test public void updates() throws Exception {
+        com.sun.net.httpserver.HttpServer h = server(); StringBuilder hex = new StringBuilder(); for (byte b : java.security.MessageDigest.getInstance("SHA-256").digest(served)) hex.append(String.format("%02x",b));
+        int me = Updater.current(app);
+        json = "{\"versionCode\":"+me+"}"; assertEquals("You have the newest version", wait(r -> Updater.check(app,r)));
+        json = "{\"versionCode\":"+(me+1)+",\"versionName\":\"9.9\",\"notes\":\"Example of what changed.\",\"sha256\":\"bad\"}";
+        assertEquals("Update available", wait(r -> Updater.check(app,r))); assertEquals("Update failed: damaged download", wait(r -> Updater.install(app,r)));
+        json = json.replace("bad", hex); wait(r -> Updater.check(app,r));
+        assertEquals("Installing update", wait(r -> Updater.install(app,r)));
+        ready(); shot("update.png"); h.stop(0);
+        assertEquals("Could not check for updates", wait(r -> Updater.check(app,r)));
+    }
+    @Test public void wrongCodeAndNormalTextsDoNothing() {
+        post("Friend","FIND tiger4822",System.currentTimeMillis(),true); post("Friend","happy new year",System.currentTimeMillis(),true); fix();
+        assertEquals(0, chat.size()); assertFalse(log().contains("locked")); assertTrue(log().contains("didn't match"));
+    }
+    void shot(String name) throws Exception {
+        MainActivity a = Robolectric.buildActivity(MainActivity.class).setup().get(); shadowOf(Looper.getMainLooper()).idle();
+        View v = a.getWindow().getDecorView(); Bitmap b = Bitmap.createBitmap(v.getWidth(), v.getHeight(), Bitmap.Config.ARGB_8888); v.draw(new Canvas(b));
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(name)) { b.compress(Bitmap.CompressFormat.PNG, 90, o); }
+    }
+    void ready() { Settings.Secure.putString(app.getContentResolver(),"enabled_notification_listeners","com.phoneguard.app/com.phoneguard.app.ChatListener");
+        shadowOf(app.getSystemService(PowerManager.class)).setIgnoringBatteryOptimizations("com.phoneguard.app", true); }
+    @Test public void screenReady() throws Exception { ready(); post("Friend","Find tiger 4821",System.currentTimeMillis(),true); fix(); shot("ready.png"); }
+    @Test public void screenSetup() throws Exception { shot("setup.png"); }
+    @Test public void screenLive() throws Exception { ready(); LiveService.running = true; shot("live.png"); }
+    @Test @Config(qualifiers="+night") public void screenDark() throws Exception { ready(); shot("dark.png"); }
+}
