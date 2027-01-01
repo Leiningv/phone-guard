@@ -146,6 +146,15 @@ public class SimTest {
         assertTrue(log().contains("Unlocked"));
         assertEquals("stops itself once unfrozen", Service.START_NOT_STICKY, svc.get().onStartCommand(new Intent(app, LockService.class),0,2));
     }
+    @Test public void bootResumesFreeze() {
+        Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true).commit();
+        new BootReceiver().onReceive(app, new Intent(Intent.ACTION_BOOT_COMPLETED));
+        assertTrue(log().contains("Re-applied freeze after restart"));
+        Intent started=null; for (Intent x; (x=shadowOf(app).getNextStartedService())!=null; ) if (x.getComponent()!=null && x.getComponent().getClassName().equals(LockService.class.getName())) started=x;
+        assertNotNull("freeze service started on boot", started);
+        Guard.prefs(app).edit().putBoolean("frozen", false).commit();
+        new BootReceiver().onReceive(app, new Intent(Intent.ACTION_BOOT_COMPLETED)); // not frozen -> nothing
+    }
     @Test public void wrongCodeAndNormalTextsDoNothing() {
         post("Friend","FIND tiger4822",System.currentTimeMillis(),true); post("Friend","happy new year",System.currentTimeMillis(),true); fix();
         assertEquals(0, chat.size()); assertFalse(log().contains("locked")); assertTrue(log().contains("didn't match"));

@@ -1,6 +1,6 @@
 {
-  "versionCode": 11,
-  "versionName": "2.7",
-  "notes": "You can text LOCK or FIND to lock the phone.",
-  "sha256": "cbc0b341ed2e486d396157d0df5cd07bc6a9ce68bbeed2ef51326a8d7c2b99a4"
+  "versionCode": 12,
+  "versionName": "2.8",
+  "notes": "Freeze now survives a restart: the phone re-freezes after it reboots.",
+  "sha256": "4866f9083b6003008d87a3bc427f94ffa5387f692e5af98256a263853eca58f7"
 }

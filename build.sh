@@ -7,7 +7,7 @@ rm -rf out && mkdir -p out/gen out/classes
 aapt package -f -m -J out/gen -M AndroidManifest.xml -S res -I $JAR
 javac --release 8 -cp $JAR -d out/classes $(find src out/gen -name '*.java')
 dalvik-exchange --dex --output=out/classes.dex out/classes
-aapt package -f -M AndroidManifest.xml -S res -I $JAR --min-sdk-version 26 --target-sdk-version 34 --version-code 11 --version-name 2.7 -F out/unsigned.apk
+aapt package -f -M AndroidManifest.xml -S res -I $JAR --min-sdk-version 26 --target-sdk-version 34 --version-code 12 --version-name 2.8 -F out/unsigned.apk
 (cd out && aapt add unsigned.apk classes.dex >/dev/null)
 zipalign -f 4 out/unsigned.apk out/aligned.apk
 [ -f ../phoneguard.keystore ] || keytool -genkeypair -keystore ../phoneguard.keystore -storepass android -keypass android -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname CN=PhoneGuard
