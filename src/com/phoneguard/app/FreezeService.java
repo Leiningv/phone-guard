@@ -27,6 +27,7 @@ public class FreezeService extends Service {
 
     static void freeze(Context c) {
         Guard.prefs(c).edit().putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).apply();
+        silence(c, true);
         try {
             c.startForegroundService(new Intent(c, FreezeService.class));
         } catch (RuntimeException e) {
@@ -38,7 +39,20 @@ public class FreezeService extends Service {
     static void unfreeze(Context c) {
         Guard.prefs(c).edit().putBoolean("frozen", false).apply();
         c.stopService(new Intent(c, FreezeService.class));
+        if (LiveService.running) c.stopService(new Intent(c, LiveService.class)); // unlocking stops location
+        silence(c, false);
         try { c.sendBroadcast(new Intent("com.phoneguard.UNFROZEN").setPackage(c.getPackageName())); } catch (Exception ignored) {}
+    }
+
+    /** Do Not Disturb (total silence) while frozen, so no calls or notifications come through. */
+    private static void silence(Context c, boolean on) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+        try {
+            if (nm.isNotificationPolicyAccessGranted())
+                nm.setInterruptionFilter(on ? NotificationManager.INTERRUPTION_FILTER_NONE
+                        : NotificationManager.INTERRUPTION_FILTER_ALL);
+        } catch (Exception ignored) {
+        }
     }
 
     static void show(Context c) {

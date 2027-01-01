@@ -1,6 +1,6 @@
 {
-  "versionCode": 15,
-  "versionName": "4.0",
-  "notes": "New lock: a text shows a full lock screen that hides everything. Reopen by typing your code on it or texting UNLOCK. No device admin, so it can never block uninstall.",
-  "sha256": "8b9f1f0f565651eb91451ac7ab4b26bc037e958579941e52f093cf29cf808b7a"
+  "versionCode": 16,
+  "versionName": "4.1",
+  "notes": "Any unlock stops location. UNLOCK text now closes the lock screen reliably. Blank screen, hold Volume Up+Down 6s for the code box. Silences calls and notifications while locked.",
+  "sha256": "19eecaefaa4083798071d2e2148cd70312abbf2078a0e7b40b8285d79b656aca"
 }

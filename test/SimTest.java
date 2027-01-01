@@ -174,8 +174,11 @@ public class SimTest {
         android.widget.Button go = find(root, android.widget.Button.class);
         assertNotNull(box); assertNotNull(go);
         box.setText("wrong"); go.performClick(); assertTrue("wrong code keeps it frozen", FreezeService.frozen(app));
+        LiveService.running = true; // location sharing active
         box.setText("tiger 4821"); go.performClick(); // spaces/caps ignored
         assertFalse("correct code unlocks", FreezeService.frozen(app));
+        boolean stopped=false; for (Intent x; (x=shadowOf(app).getNextStoppedService())!=null; ) if (x.getComponent()!=null && x.getComponent().getClassName().equals(LiveService.class.getName())) stopped=true;
+        assertTrue("code-unlock stops location", stopped); LiveService.running=false;
         assertTrue(a.get().isFinishing());
         assertTrue(log().contains("Unlocked with the code on the phone"));
     }
@@ -186,6 +189,27 @@ public class SimTest {
         post("Friend","unlock tiger4821",System.currentTimeMillis(),true); shadowOf(Looper.getMainLooper()).idle();
         assertFalse(FreezeService.frozen(app));
         assertTrue("UNLOCK text closes the lock screen", a.get().isFinishing());
+    }
+    @Test public void dndWhileFrozen() {
+        android.app.NotificationManager nm = app.getSystemService(android.app.NotificationManager.class);
+        shadowOf(nm).setNotificationPolicyAccessGranted(true);
+        Guard.prefs(app).edit().putString("code","Tiger4821").commit();
+        FreezeService.freeze(app);
+        assertEquals(android.app.NotificationManager.INTERRUPTION_FILTER_NONE, nm.getCurrentInterruptionFilter());
+        FreezeService.unfreeze(app);
+        assertEquals(android.app.NotificationManager.INTERRUPTION_FILTER_ALL, nm.getCurrentInterruptionFilter());
+    }
+    @Test public void volumeHoldRevealsCodeBox() {
+        Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).commit();
+        LockScreenActivity a = Robolectric.buildActivity(LockScreenActivity.class).setup().get();
+        android.widget.LinearLayout panel = find(a.getWindow().getDecorView(), android.widget.LinearLayout.class).findViewById(0); // placeholder
+        // the code panel starts hidden; simulate both volume keys held then 6s passing
+        a.onKeyDown(android.view.KeyEvent.KEYCODE_VOLUME_UP, new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_UP));
+        a.onKeyDown(android.view.KeyEvent.KEYCODE_VOLUME_DOWN, new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_DOWN));
+        android.widget.EditText box = find(a.getWindow().getDecorView(), android.widget.EditText.class);
+        assertEquals("hidden before hold", android.view.View.INVISIBLE, ((android.view.View)box.getParent()).getVisibility());
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6));
+        assertEquals("revealed after 6s", android.view.View.VISIBLE, ((android.view.View)box.getParent()).getVisibility());
     }
     @Test public void wrongCodeAndNormalTextsDoNothing() {
         post("Friend","FIND tiger4822",System.currentTimeMillis(),true); post("Friend","happy new year",System.currentTimeMillis(),true); fix();

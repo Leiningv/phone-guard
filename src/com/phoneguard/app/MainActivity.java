@@ -2,6 +2,7 @@ package com.phoneguard.app;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
@@ -32,7 +33,8 @@ public class MainActivity extends Activity {
     private static final String BACKGROUND = "android.permission.ACCESS_BACKGROUND_LOCATION";
     private static final int BLUE = 0xFF1B66E5, GREEN = 0xFF1A7F4B, AMBER = 0xFFB25E00;
     private static final String[] STEPS = {"Choose your PIN or code", "Allow texts and location",
-            "Allow location all the time", "Show lock screen over apps", "Allow reading chat texts", "Keep running in background"};
+            "Allow location all the time", "Show lock screen over apps", "Allow reading chat texts",
+            "Keep running in background", "Silence calls & notifications when locked"};
     private int bg, card, text, muted, accent;
     private LinearLayout page;
 
@@ -80,8 +82,10 @@ public class MainActivity extends Activity {
             case 2: return granted(BACKGROUND);
             case 3: return Settings.canDrawOverlays(this);
             case 4: return Guard.chatEnabled(this);
-            default: return ((PowerManager) getSystemService(POWER_SERVICE))
+            case 5: return ((PowerManager) getSystemService(POWER_SERVICE))
                     .isIgnoringBatteryOptimizations(getPackageName());
+            default: return ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                    .isNotificationPolicyAccessGranted();
         }
     }
 
@@ -98,8 +102,10 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); break;
             case 4: toast("Turn on Phone Guard in this list");
                 startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")); break;
-            default: startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:" + getPackageName())));
+            case 5: startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName()))); break;
+            default: toast("Allow Phone Guard to turn on Do Not Disturb");
+                startActivity(new Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS));
         }
     }
 
