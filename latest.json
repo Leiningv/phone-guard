@@ -1,6 +1,6 @@
 {
-  "versionCode": 13,
-  "versionName": "2.9",
-  "notes": "The activity log now shows clearly when a command code does not match.",
-  "sha256": "694a953a594e9d4a3930cfdc8faa1a60bc2bf2c03421322533baabddecc83ad7"
+  "versionCode": 14,
+  "versionName": "3.0",
+  "notes": "Freeze can never trap you: a restart clears it, it auto-releases after 1 hour, and UNLOCK still works.",
+  "sha256": "c05341f40fbb96f18fc74cb4717df33df4f7d2342cf420b0211ac48fabd2428a"
 }

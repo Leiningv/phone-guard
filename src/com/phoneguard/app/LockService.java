@@ -19,12 +19,14 @@ import android.os.IBinder;
  * The real gate is still the screen-lock PIN; this keeps it locked even past that.
  */
 public class LockService extends Service {
+    static final long FREEZE_MAX_MS = 60 * 60000; // releases on its own after an hour, no matter what
     private BroadcastReceiver wake;
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     static boolean frozen(Context c) { return Guard.prefs(c).getBoolean("frozen", false); }
 
     static void freeze(Context c) {
-        Guard.prefs(c).edit().putBoolean("frozen", true).apply();
+        Guard.prefs(c).edit().putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).apply();
         try {
             c.startForegroundService(new Intent(c, LockService.class));
         } catch (RuntimeException e) {
@@ -47,10 +49,18 @@ public class LockService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int id) {
-        if (!frozen(this)) {
+        long left = FREEZE_MAX_MS - (System.currentTimeMillis() - Guard.prefs(this).getLong("frozenSince", 0));
+        if (!frozen(this) || left <= 0) {
+            if (frozen(this)) { unfreeze(this); Guard.log(this, "Freeze released automatically after 1 hour"); }
             stopSelf();
             return START_NOT_STICKY;
         }
+        handler.removeCallbacksAndMessages(null);
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (frozen(LockService.this)) { unfreeze(LockService.this); Guard.log(LockService.this, "Freeze released automatically after 1 hour"); }
+            }
+        }, left);
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         nm.createNotificationChannel(new NotificationChannel("freeze", "Freeze", NotificationManager.IMPORTANCE_LOW));
         startForeground(4, new Notification.Builder(this, "freeze").setSmallIcon(R.drawable.shield)
@@ -72,6 +82,7 @@ public class LockService extends Service {
 
     @Override
     public void onDestroy() {
+        handler.removeCallbacksAndMessages(null);
         if (wake != null) {
             try { unregisterReceiver(wake); } catch (IllegalArgumentException ignored) {}
             wake = null;

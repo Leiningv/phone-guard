@@ -166,7 +166,7 @@ public class MainActivity extends Activity {
         if (LockService.frozen(this)) {
             LinearLayout fz = card(AMBER);
             label(fz, "Frozen", 22, 0xFFFFFFFF, true, 0);
-            label(fz, "The phone keeps locking. Text UNLOCK " + code() + " to unfreeze it.", 15, 0xFFFFFFFF, false, 6);
+            label(fz, "The phone keeps locking. Text UNLOCK " + code() + " to unfreeze, or just restart the phone. It also unfreezes on its own after 1 hour.", 15, 0xFFFFFFFF, false, 6);
             button(fz, "Unfreeze now", 0xFFFFFFFF, AMBER, new View.OnClickListener() {
                 @Override public void onClick(View v) {
                     LockService.unfreeze(getApplicationContext());
@@ -193,7 +193,7 @@ public class MainActivity extends Activity {
             label(how, "Text this to your number from any phone:", 15, muted, false, 6);
             TextView command = label(how, "LOCK " + code(), 22, accent, true, 10);
             command.setTextIsSelectable(true);
-            label(how, "It locks and freezes the phone, then texts its location every 2 minutes. Text UNLOCK " + code() + " to unfreeze, STOP " + code() + " to end updates.", 14, muted, false, 8);
+            label(how, "It locks and freezes the phone and texts its location every 2 minutes. To get back in: text UNLOCK " + code() + ", or restart the phone. Freeze also ends by itself after 1 hour.", 14, muted, false, 8);
             link(how, "Change PIN or code", new View.OnClickListener() {
                 @Override public void onClick(View v) { editCode(); }
             });
