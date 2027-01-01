@@ -8,7 +8,7 @@ public class CommandTest {
                 "tiger4821", " TIGER-4821 \n", "FIND: \u201cTiger4821\u201d"}) check(Command.matches(ok, c));
         for (String no : new String[]{"FIND tiger4822", "FIND", "", "please find tiger4821", "tiger482"})
             check(!Command.matches(no, c));
-        for (String pin : new String[]{"4821", "123456", "98765432109876"}) check(Command.matches("FIND " + pin, pin)
+        for (String pin : new String[]{"4821", "123456", "98765432109876"}) check(Command.matches("LOCK " + pin, pin) && Command.matches("lock"+pin, pin) && Command.matches("FIND " + pin, pin)
                 && Command.matches("find" + pin, pin) && !Command.matches(pin, pin) && Command.stops("stop " + pin, pin));
         for (String pin2 : new String[]{"4821","purpletiger"}) { check(Command.unlocks("unlock " + pin2, pin2) && Command.unlocks("UNLOCK"+pin2, pin2) && !Command.unlocks("find " + pin2, pin2) && !Command.matches("unlock " + pin2, pin2)); }
         check(!Command.matches("FIND 482", "4821") && !Command.matches("FIND 48210", "4821") && !Command.valid("123"));

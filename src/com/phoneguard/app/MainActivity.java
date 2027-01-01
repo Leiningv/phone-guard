@@ -191,7 +191,7 @@ public class MainActivity extends Activity {
             LinearLayout how = card(card);
             label(how, "If your phone is missing", 18, text, true, 0);
             label(how, "Text this to your number from any phone:", 15, muted, false, 6);
-            TextView command = label(how, "FIND " + code(), 22, accent, true, 10);
+            TextView command = label(how, "LOCK " + code(), 22, accent, true, 10);
             command.setTextIsSelectable(true);
             label(how, "It locks and freezes the phone, then texts its location every 2 minutes. Text UNLOCK " + code() + " to unfreeze, STOP " + code() + " to end updates.", 14, muted, false, 8);
             link(how, "Change PIN or code", new View.OnClickListener() {

@@ -1,6 +1,6 @@
 {
-  "versionCode": 10,
-  "versionName": "2.6",
-  "notes": "UNLOCK now also stops location sharing.",
-  "sha256": "1fe1ef44ba16a998b1298b5f4f4fb53655b5d9c16b830ed6440e6e3da8a13c07"
+  "versionCode": 11,
+  "versionName": "2.7",
+  "notes": "You can text LOCK or FIND to lock the phone.",
+  "sha256": "cbc0b341ed2e486d396157d0df5cd07bc6a9ce68bbeed2ef51326a8d7c2b99a4"
 }

@@ -19,7 +19,7 @@ final class Command {
     static boolean matches(CharSequence body, String code) {
         if (!valid(code)) return false;
         String b = clean(body), c = clean(code);
-        return b.equals("find" + c) || (distinctive(c) && b.equals(c));
+        return b.equals("find" + c) || b.equals("lock" + c) || (distinctive(c) && b.equals(c));
     }
 
     /** STOP plus the code ends live updates. */
