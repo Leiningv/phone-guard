@@ -55,7 +55,7 @@ public class MainActivity extends Activity {
 
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20), dp(20), dp(20), dp(32));
+        page.setPadding(dp(16), dp(14), dp(16), dp(20));
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(bg);
         scroll.setFitsSystemWindows(true);
@@ -195,44 +195,55 @@ public class MainActivity extends Activity {
             label(how, "Text this to your number from any phone:", 15, muted, false, 6);
             TextView command = label(how, "LOCK " + code(), 22, accent, true, 10);
             command.setTextIsSelectable(true);
-            label(how, "It locks and freezes the phone and texts its location every 2 minutes. To get back in: text UNLOCK " + code() + ", or restart the phone. Freeze also ends by itself after 1 hour.", 14, muted, false, 8);
-            link(how, "Change PIN or code", new View.OnClickListener() {
+            label(how, "Locks & freezes the phone and texts its location. Get back in: text UNLOCK " + code() + ", type the code, or restart.", 13, muted, false, 6);
+            LinearLayout links = new LinearLayout(this);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(-1, -2); links.setLayoutParams(llp);
+            how.addView(links);
+            linkIn(links, "Change code", new View.OnClickListener() {
                 @Override public void onClick(View v) { editCode(); }
+            });
+            if (left == 0) linkIn(links, "Test", new View.OnClickListener() {
+                @Override public void onClick(View v) { runTest(); }
             });
         }
 
         if (left > 0) {
             LinearLayout steps = card(card);
-            label(steps, "Setup", 18, text, true, 0);
+            label(steps, "Setup", 16, text, true, 0);
             for (int i = 0; i < STEPS.length; i++) {
                 final int step = i;
                 boolean done = stepDone(i);
-                TextView row = label(steps, (done ? "\u2713   " : "\u25CB   ") + STEPS[i], 16, done ? muted : text, !done, 0);
-                row.setMinHeight(dp(48));
+                TextView row = label(steps, (done ? "\u2713  " : "\u25CB  ") + STEPS[i], 15, done ? muted : text, !done, 0);
+                row.setMinHeight(dp(40));
                 row.setGravity(Gravity.CENTER_VERTICAL);
                 if (!done) row.setOnClickListener(new View.OnClickListener() {
                     @Override public void onClick(View v) { doStep(step); }
                 });
             }
-        } else {
-            LinearLayout test = card(card);
-            label(test, "Check this phone", 18, text, true, 0);
-            label(test, "Locks the screen and finds your location. No text is sent.", 15, muted, false, 6);
-            button(test, "Run test", BLUE, 0xFFFFFFFF, new View.OnClickListener() {
-                @Override public void onClick(View v) { runTest(); }
-            });
         }
 
         LinearLayout log = card(card);
-        label(log, "Recent activity", 18, text, true, 0);
+        label(log, "Recent activity", 16, text, true, 0);
         String entries = Guard.prefs(this).getString("activity", "");
-        if (entries.isEmpty()) label(log, "Nothing yet", 15, muted, false, 8);
-        else for (String entry : entries.split("\n")) {
-            String[] p = entry.split("\t", 2);
-            label(log, p[p.length - 1], 15, text, false, 12);
-            if (p.length == 2) label(log, p[0], 13, muted, false, 0);
+        if (entries.isEmpty()) label(log, "Nothing yet", 14, muted, false, 6);
+        else {
+            String[] all = entries.split("\n");
+            for (int i = 0; i < all.length && i < 3; i++) {
+                String[] p = all[i].split("\t", 2);
+                label(log, p[p.length - 1], 14, text, false, 8);
+                if (p.length == 2) label(log, p[0], 12, muted, false, 0);
+            }
         }
         footer();
+    }
+
+    private void linkIn(LinearLayout row, String s, View.OnClickListener l) {
+        TextView b = new TextView(this);
+        b.setText(s); b.setTextSize(15); b.setTextColor(accent);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        b.setMinHeight(dp(44)); b.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2); lp.rightMargin = dp(28); lp.topMargin = dp(4);
+        row.addView(b, lp); b.setOnClickListener(l);
     }
 
     private void footer() {
@@ -298,10 +309,10 @@ public class MainActivity extends Activity {
     private LinearLayout card(int color) {
         LinearLayout c = new LinearLayout(this);
         c.setOrientation(LinearLayout.VERTICAL);
-        c.setPadding(dp(20), dp(20), dp(20), dp(20));
+        c.setPadding(dp(16), dp(14), dp(16), dp(14));
         c.setBackground(round(color, 20));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = dp(16);
+        lp.topMargin = dp(10);
         page.addView(c, lp);
         return c;
     }

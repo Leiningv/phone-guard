@@ -115,9 +115,9 @@ final class Guard {
         if (froze) log(c, "Phone locked");
         notifyUser(c);
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
-        replier.send((froze ? "Locked & frozen" : "Test") + ", " + battery(c) + "%. "
-                + describe("Last seen", lastKnown(lm)));
-        requestFresh(c, lm, replier, timeout, done);
+        // One text: status + the best location we can get (a fresh fix, or the last known if none in time).
+        String header = (froze ? "Locked & frozen" : "Test") + ", " + battery(c) + "%. ";
+        requestFresh(c, lm, replier, header, lastKnown(lm), timeout, done);
     }
 
     private static Location lastKnown(LocationManager lm) {
@@ -133,7 +133,7 @@ final class Guard {
     }
 
     private static void requestFresh(final Context c, final LocationManager lm, final Replier replier,
-                                     long timeout, final Runnable done) {
+                                     final String header, final Location fallback, long timeout, final Runnable done) {
         final boolean[] finished = {false};
         final LocationListener listener = new LocationListener() {
             @Override public void onLocationChanged(Location l) {
@@ -141,7 +141,7 @@ final class Guard {
                 finished[0] = true;
                 lm.removeUpdates(this);
                 log(c, "Current location found");
-                replier.send(describe("Now", l));
+                replier.send(header + describe("Location", l));
                 done.run();
             }
             @Override public void onStatusChanged(String p, int s, Bundle b) {}
@@ -160,8 +160,8 @@ final class Guard {
                 if (finished[0]) return;
                 finished[0] = true;
                 lm.removeUpdates(listener);
-                log(c, "No current location found");
-                replier.send("Still looking for location");
+                log(c, fallback != null ? "Sent last known location" : "No location yet");
+                replier.send(header + describe("Last seen", fallback));
                 done.run();
             }
         }, timeout);

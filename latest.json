@@ -1,6 +1,6 @@
 {
-  "versionCode": 16,
-  "versionName": "4.1",
-  "notes": "Any unlock stops location. UNLOCK text now closes the lock screen reliably. Blank screen, hold Volume Up+Down 6s for the code box. Silences calls and notifications while locked.",
-  "sha256": "19eecaefaa4083798071d2e2148cd70312abbf2078a0e7b40b8285d79b656aca"
+  "versionCode": 17,
+  "versionName": "5.0",
+  "notes": "Stronger lock that floats over home, recents and the shade (hides your screen, notifications and settings). One location text instead of two. Compact layout, less scrolling.",
+  "sha256": "46079d545d05aa6f3a4853d4f14e8da14a3d0feb5e921ee6a27f50c140b06365"
 }

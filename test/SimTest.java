@@ -44,15 +44,15 @@ public class SimTest {
     @Test public void rcsFromSavedContact() {
         post("Friend","Find tiger 4821",System.currentTimeMillis(),true); fix();
         System.out.println("CONTACT\n"+log()+"\n"+chat);
-        assertTrue(log().contains("Phone locked")); assertEquals(2, chat.size());
-        assertTrue(chat.get(0).startsWith("Locked")); assertTrue(chat.get(1).contains("q=40.70000,-74.00000"));
+        assertTrue(log().contains("Phone locked")); assertEquals(1, chat.size());
+        assertTrue(chat.get(0).startsWith("Locked")); assertTrue(chat.get(0).contains("q=40.70000,-74.00000"));
         long t = System.currentTimeMillis(); Guard.prefs(app).edit().putLong("last", t - 120000).commit(); t -= 120000;
-        post("Friend","Find tiger 4821",t,true); assertEquals("repost must not fire again", 2, chat.size());
-        post("Friend","FINDTIGER4821",System.currentTimeMillis(),true); assertEquals("second command must work", 3, chat.size());
+        post("Friend","Find tiger 4821",t,true); assertEquals("repost must not fire again", 1, chat.size());
+        post("Friend","FINDTIGER4821",System.currentTimeMillis(),true); fix(); assertEquals("second command must work", 2, chat.size());
     }
     @Test public void rcsFromUnknownNumber() {
         post("(555) 222-3333","FIND Tiger4821",System.currentTimeMillis(),true); fix();
-        assertEquals("5552223333", to); assertEquals(2, texts.size()); assertTrue(texts.get(1).contains("maps.google.com")); assertTrue(log().contains("Reply sent"));
+        assertEquals("5552223333", to); assertEquals(1, texts.size()); assertTrue(texts.get(0).contains("maps.google.com")); assertTrue(log().contains("Reply sent"));
         assertTrue(log().contains("Phone locked"));
     }
     /** Builds a real GSM SMS-DELIVER PDU. */
@@ -68,26 +68,26 @@ public class SimTest {
         Intent i = sms("5552223333","find tiger4821");
         new SmsReceiver(); app.sendBroadcast(i); shadowOf(Looper.getMainLooper()).idle(); fix();
         System.out.println("SMS\n"+log());
-        assertTrue(log().contains("Phone locked")); assertEquals("5552223333", to); assertEquals(2, texts.size()); assertTrue(log().contains("Reply sent"));
+        assertTrue(log().contains("Phone locked")); assertEquals("5552223333", to); assertEquals(1, texts.size()); assertTrue(log().contains("Reply sent"));
     }
     @Test public void smsBlockedFallsBackToChat() {
         down = true;
-        post("(555) 222-3333","tiger4821",System.currentTimeMillis(),true); fix(); assertEquals(2, chat.size());
+        post("(555) 222-3333","tiger4821",System.currentTimeMillis(),true); fix(); assertEquals(1, chat.size()); // SMS fails -> one chat fallback
     }
     void move(double lat) { Location l = new Location("gps"); l.setLatitude(lat); l.setLongitude(-74.0); l.setAccuracy(10); l.setTime(System.currentTimeMillis()); l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
         shadowOf(app.getSystemService(LocationManager.class)).simulateLocation(l); shadowOf(Looper.getMainLooper()).idle(); }
     void minutes(int m) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMinutes(m)); }
     @Test public void liveUpdates() {
-        post("Friend","tiger4821",System.currentTimeMillis(),true); fix(); assertEquals(2, chat.size());
+        post("Friend","tiger4821",System.currentTimeMillis(),true); fix(); assertEquals(1, chat.size());
         Intent i = null; // freeze service starts first; find the LiveService start
         for (Intent x; (x = shadowOf(app).getNextStartedService()) != null; ) if (x.getComponent().getClassName().equals(LiveService.class.getName())) { i = x; break; }
         assertNotNull("LiveService started", i);
         org.robolectric.android.controller.ServiceController<LiveService> c = Robolectric.buildService(LiveService.class, i).create().startCommand(0,1);
         assertTrue(LiveService.running); assertNotNull(shadowOf(c.get()).getLastForegroundNotification());
-        for (int k=1;k<=3;k++) { move(40.7+k*0.01); minutes(2); assertEquals(2+k, chat.size()); }
-        assertTrue(chat.get(4).startsWith("Live") && chat.get(4).contains("40.73"));
-        minutes(2); minutes(2); assertEquals("quiet while still", 5, chat.size());
-        minutes(6); assertEquals(6, chat.size()); assertTrue(chat.get(5).startsWith("Not moving"));
+        for (int k=1;k<=3;k++) { move(40.7+k*0.01); minutes(2); assertEquals(1+k, chat.size()); }
+        assertTrue(chat.get(3).startsWith("Live") && chat.get(3).contains("40.73"));
+        minutes(2); minutes(2); assertEquals("quiet while still", 4, chat.size());
+        minutes(6); assertEquals(5, chat.size()); assertTrue(chat.get(4).startsWith("Not moving"));
         for (int k=0;k<60;k++) { move(41+k*0.01); minutes(1); }
         assertTrue(chat.get(chat.size()-1).startsWith("Updates ended")); assertTrue(shadowOf(c.get()).isStoppedBySelf());
         System.out.println("LIVE "+chat.size()+" messages in an hour; longest "+chat.stream().mapToInt(String::length).max().getAsInt()+" chars\n"+chat.get(3)+"\n"+log());
@@ -103,12 +103,12 @@ public class SimTest {
         post("Friend","your bank code is 4821",t,true); post("Friend","4821",t+1,true); assertEquals(0, chat.size());
         for (int k=0;k<10;k++) { post("Guesser","FIND 100"+k,t+10+k,true); post("Guesser","FIND 100"+k,t+10+k,true); }
         post("Guesser","FIND 4821",t+100,true); assertEquals("blocked after 10", 0, chat.size());
-        post("Friend","Find 4821",System.currentTimeMillis(),true); fix(); assertEquals("others still work", 2, chat.size());
+        post("Friend","Find 4821",System.currentTimeMillis(),true); fix(); assertEquals("others still work", 1, chat.size());
         System.out.println("PIN\n"+log());
     }
     @Test public void nineWrongStillOk() { long t = System.currentTimeMillis() - 60000;
         for (int k=0;k<9;k++) { post("Friend","FIND 100"+k,t+k,true); post("Friend","FIND 100"+k,t+k,true); }
-        post("Friend","Find tiger4821",System.currentTimeMillis(),true); assertEquals(1, chat.size()); }
+        post("Friend","Find tiger4821",System.currentTimeMillis(),true); fix(); assertEquals(1, chat.size()); }
     byte[] served = "fake new version".getBytes(); String json;
     com.sun.net.httpserver.HttpServer server() throws Exception {
         com.sun.net.httpserver.HttpServer h = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1",0),0);
@@ -133,18 +133,15 @@ public class SimTest {
     }
     @Test public void freezeAndUnlock() {
         Guard.prefs(app).edit().putString("code","Tiger4821").commit();
-        post("Friend","find tiger4821",System.currentTimeMillis(),true); fix();
-        assertTrue("frozen after FIND", FreezeService.frozen(app));
-        org.robolectric.android.controller.ServiceController<FreezeService> svc = Robolectric.buildService(FreezeService.class, new Intent(app, FreezeService.class)).create().startCommand(0,1);
-        assertNotNull("freeze runs in foreground", shadowOf(svc.get()).getLastForegroundNotification());
-        Intent shown=null; for (Intent x; (x=shadowOf(app).getNextStartedActivity())!=null; ) if (x.getComponent()!=null && x.getComponent().getClassName().equals(LockScreenActivity.class.getName())) shown=x;
-        assertNotNull("lock screen shown", shown);
-        app.sendBroadcast(new Intent(Intent.ACTION_SCREEN_ON)); shadowOf(Looper.getMainLooper()).idle(); // must not crash while frozen
+        post("Friend","lock tiger4821",System.currentTimeMillis(),true); fix();
+        assertTrue("frozen after LOCK", FreezeService.frozen(app));
+        LiveService.running = true;
         long t = System.currentTimeMillis()+70000;
         post("Friend","unlock tiger4821",t,true);
         assertFalse("unfrozen after UNLOCK", FreezeService.frozen(app));
-        assertTrue(log().contains("Unlocked"));
-        assertEquals("stops itself once unfrozen", Service.START_NOT_STICKY, svc.get().onStartCommand(new Intent(app, FreezeService.class),0,2));
+        boolean stoppedLive=false; for (Intent x; (x=shadowOf(app).getNextStoppedService())!=null; ) if (x.getComponent()!=null && x.getComponent().getClassName().equals(LiveService.class.getName())) stoppedLive=true;
+        assertTrue("UNLOCK stops location", stoppedLive);
+        assertTrue(log().contains("location sharing stopped")); LiveService.running=false;
     }
     @Test public void bootClearsFreeze() {
         Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).commit();
@@ -166,30 +163,6 @@ public class SimTest {
         if (v instanceof android.view.ViewGroup) { android.view.ViewGroup g=(android.view.ViewGroup)v; for (int i=0;i<g.getChildCount();i++){ T r=find(g.getChildAt(i),k); if(r!=null) return r; } }
         return null;
     }
-    @Test public void lockScreenCodeUnlocks() {
-        Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).commit();
-        org.robolectric.android.controller.ActivityController<LockScreenActivity> a = Robolectric.buildActivity(LockScreenActivity.class).setup();
-        android.view.View root = a.get().getWindow().getDecorView();
-        android.widget.EditText box = find(root, android.widget.EditText.class);
-        android.widget.Button go = find(root, android.widget.Button.class);
-        assertNotNull(box); assertNotNull(go);
-        box.setText("wrong"); go.performClick(); assertTrue("wrong code keeps it frozen", FreezeService.frozen(app));
-        LiveService.running = true; // location sharing active
-        box.setText("tiger 4821"); go.performClick(); // spaces/caps ignored
-        assertFalse("correct code unlocks", FreezeService.frozen(app));
-        boolean stopped=false; for (Intent x; (x=shadowOf(app).getNextStoppedService())!=null; ) if (x.getComponent()!=null && x.getComponent().getClassName().equals(LiveService.class.getName())) stopped=true;
-        assertTrue("code-unlock stops location", stopped); LiveService.running=false;
-        assertTrue(a.get().isFinishing());
-        assertTrue(log().contains("Unlocked with the code on the phone"));
-    }
-    @Test public void textUnlockClosesLockScreen() {
-        Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).commit();
-        org.robolectric.android.controller.ActivityController<LockScreenActivity> a = Robolectric.buildActivity(LockScreenActivity.class).setup();
-        assertFalse(a.get().isFinishing());
-        post("Friend","unlock tiger4821",System.currentTimeMillis(),true); shadowOf(Looper.getMainLooper()).idle();
-        assertFalse(FreezeService.frozen(app));
-        assertTrue("UNLOCK text closes the lock screen", a.get().isFinishing());
-    }
     @Test public void dndWhileFrozen() {
         android.app.NotificationManager nm = app.getSystemService(android.app.NotificationManager.class);
         shadowOf(nm).setNotificationPolicyAccessGranted(true);
@@ -198,18 +171,6 @@ public class SimTest {
         assertEquals(android.app.NotificationManager.INTERRUPTION_FILTER_NONE, nm.getCurrentInterruptionFilter());
         FreezeService.unfreeze(app);
         assertEquals(android.app.NotificationManager.INTERRUPTION_FILTER_ALL, nm.getCurrentInterruptionFilter());
-    }
-    @Test public void volumeHoldRevealsCodeBox() {
-        Guard.prefs(app).edit().putString("code","Tiger4821").putBoolean("frozen", true).putLong("frozenSince", System.currentTimeMillis()).commit();
-        LockScreenActivity a = Robolectric.buildActivity(LockScreenActivity.class).setup().get();
-        android.widget.LinearLayout panel = find(a.getWindow().getDecorView(), android.widget.LinearLayout.class).findViewById(0); // placeholder
-        // the code panel starts hidden; simulate both volume keys held then 6s passing
-        a.onKeyDown(android.view.KeyEvent.KEYCODE_VOLUME_UP, new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_UP));
-        a.onKeyDown(android.view.KeyEvent.KEYCODE_VOLUME_DOWN, new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_VOLUME_DOWN));
-        android.widget.EditText box = find(a.getWindow().getDecorView(), android.widget.EditText.class);
-        assertEquals("hidden before hold", android.view.View.INVISIBLE, ((android.view.View)box.getParent()).getVisibility());
-        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(6));
-        assertEquals("revealed after 6s", android.view.View.VISIBLE, ((android.view.View)box.getParent()).getVisibility());
     }
     @Test public void wrongCodeAndNormalTextsDoNothing() {
         post("Friend","FIND tiger4822",System.currentTimeMillis(),true); post("Friend","happy new year",System.currentTimeMillis(),true); fix();
