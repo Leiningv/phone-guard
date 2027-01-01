@@ -93,10 +93,11 @@ final class Guard {
         }
         if (!Command.matches(body, code)) {
             String t = Command.clean(body);
+            boolean cmdWord = t.startsWith("find") || t.startsWith("lock") || t.startsWith("unlock") || t.startsWith("stop");
             if (t.contains("contenthidden")) log(c, "Android hid a text message from the app");
-            else if (t.startsWith("find") && t.matches(".*\\p{Nd}.*|find\\S{4,20}")) {
-                if (wrong(c, sender, messageTime)) log(c, "A text said FIND, but the code didn't match");
-            }
+            else if (cmdWord) {
+                if (wrong(c, sender, messageTime)) log(c, "A command word arrived, but the code didn't match the saved one");
+            } else log(c, how + " message seen, it was not a command");
             return false;
         }
         if (!Command.isNew(messageTime, prefs(c).getLong("last", 0), System.currentTimeMillis())) return false;

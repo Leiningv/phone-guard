@@ -1,6 +1,6 @@
 {
-  "versionCode": 12,
-  "versionName": "2.8",
-  "notes": "Freeze now survives a restart: the phone re-freezes after it reboots.",
-  "sha256": "4866f9083b6003008d87a3bc427f94ffa5387f692e5af98256a263853eca58f7"
+  "versionCode": 13,
+  "versionName": "2.9",
+  "notes": "The activity log now shows clearly when a command code does not match.",
+  "sha256": "694a953a594e9d4a3930cfdc8faa1a60bc2bf2c03421322533baabddecc83ad7"
 }
