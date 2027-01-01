@@ -43,6 +43,23 @@ public class Updater extends JobService {
         }
     }
 
+    static String versionName(Context c) {
+        try {
+            return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException e) {
+            return "";
+        }
+    }
+
+    static void notify(Context c, String title, String text) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+        nm.createNotificationChannel(new NotificationChannel("updates", "Updates", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.notify(3, new Notification.Builder(c, "updates").setSmallIcon(R.drawable.shield).setAutoCancel(true)
+                .setContentTitle(title).setContentText(text)
+                .setContentIntent(PendingIntent.getActivity(c, 3, new Intent(c, MainActivity.class),
+                        PendingIntent.FLAG_IMMUTABLE)).build());
+    }
+
     /** The newer release found by the last check, or null. */
     static JSONObject available(Context c) {
         try {
@@ -139,14 +156,7 @@ public class Updater extends JobService {
         check(this, new Result() {
             @Override public void done(String m) {
                 JSONObject j = available(Updater.this);
-                if (j != null) {
-                    NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
-                    nm.createNotificationChannel(new NotificationChannel("updates", "Updates", NotificationManager.IMPORTANCE_DEFAULT));
-                    nm.notify(3, new Notification.Builder(Updater.this, "updates").setSmallIcon(R.drawable.shield).setAutoCancel(true)
-                            .setContentTitle("Phone Guard update").setContentText("Tap to get version " + j.optString("versionName"))
-                            .setContentIntent(PendingIntent.getActivity(Updater.this, 3, new Intent(Updater.this, MainActivity.class),
-                                    PendingIntent.FLAG_IMMUTABLE)).build());
-                }
+                if (j != null) Updater.notify(Updater.this, "Phone Guard update", "Tap to get version " + j.optString("versionName"));
                 jobFinished(job, false);
             }
         });

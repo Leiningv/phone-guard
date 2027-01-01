@@ -1,6 +1,6 @@
 {
-  "versionCode": 7,
-  "versionName": "2.3",
-  "notes": "Shorter reply texts. Updates now come from inside the app.",
-  "sha256": "1993fd428325780725feb16fd19f7979c30cd52e84f461a76d0dd8ddc195e06c"
+  "versionCode": 8,
+  "versionName": "2.4",
+  "notes": "Tells you when an update is finished. Shows the exact text to stop live location.",
+  "sha256": "cb01000edbbed7e5876d9fb035983b42f0993bd4bd33ba0555ba034495cdddb1"
 }

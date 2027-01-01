@@ -181,7 +181,7 @@ public class MainActivity extends Activity {
             label(how, "Text this to your number from any phone:", 15, muted, false, 6);
             TextView command = label(how, "FIND " + code(), 22, accent, true, 10);
             command.setTextIsSelectable(true);
-            label(how, "It locks, then sends its location every 2 minutes for an hour. To end that, text STOP and your code.", 14, muted, false, 8);
+            label(how, "It locks, then sends its location every 2 minutes for an hour. To end that, text STOP " + code() + ".", 14, muted, false, 8);
             link(how, "Change PIN or code", new View.OnClickListener() {
                 @Override public void onClick(View v) { editCode(); }
             });
@@ -222,12 +222,7 @@ public class MainActivity extends Activity {
     }
 
     private void footer() {
-        String v = "";
-        try {
-            v = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        } catch (PackageManager.NameNotFoundException ignored) {
-        }
-        label(page, "Version " + v, 14, muted, false, 24).setGravity(Gravity.CENTER);
+        label(page, "Version " + Updater.versionName(this), 14, muted, false, 24).setGravity(Gravity.CENTER);
         TextView check = link(page, "Check for updates", new View.OnClickListener() {
             @Override public void onClick(View view) {
                 Updater.check(getApplicationContext(), new Updater.Result() {

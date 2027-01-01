@@ -125,6 +125,11 @@ public class SimTest {
         ready(); shot("update.png"); h.stop(0);
         assertEquals("Could not check for updates", wait(r -> Updater.check(app,r)));
     }
+    @Test public void saysWhenUpdated() {
+        new UpdateReceiver().onReceive(app, new Intent(Intent.ACTION_MY_PACKAGE_REPLACED));
+        Notification n = shadowOf(app.getSystemService(NotificationManager.class)).getNotification(3);
+        assertEquals("You now have version " + Updater.versionName(app), n.extras.getString("android.text"));
+    }
     @Test public void wrongCodeAndNormalTextsDoNothing() {
         post("Friend","FIND tiger4822",System.currentTimeMillis(),true); post("Friend","happy new year",System.currentTimeMillis(),true); fix();
         assertEquals(0, chat.size()); assertFalse(log().contains("locked")); assertTrue(log().contains("didn't match"));
