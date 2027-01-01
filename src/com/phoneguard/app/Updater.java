@@ -27,11 +27,11 @@ import java.security.MessageDigest;
 import org.json.JSONObject;
 
 /**
- * Updates from the public downloads repo. Sends nothing about the user.
+ * Updates from the public repo. Sends nothing about the user.
  * Android itself refuses any update not signed with this app's key.
  */
 public class Updater extends JobService {
-    static String base = "https://raw.githubusercontent.com/Leiningv/phone-guard-releases/main/";
+    static String base = "https://raw.githubusercontent.com/Leiningv/phone-guard/main/";
 
     interface Result { void done(String message); }
 

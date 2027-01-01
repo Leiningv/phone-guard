@@ -46,7 +46,7 @@ public class SimTest {
         post("Friend","Find tiger 4821",System.currentTimeMillis(),true); fix();
         System.out.println("CONTACT\n"+log()+"\n"+chat);
         assertTrue(log().contains("Screen locked")); assertEquals(2, chat.size());
-        assertTrue(chat.get(0).startsWith("Phone locked.")); assertTrue(chat.get(1).contains("q=40.700000,-74.000000"));
+        assertTrue(chat.get(0).startsWith("Locked")); assertTrue(chat.get(1).contains("q=40.70000,-74.00000"));
         long t = System.currentTimeMillis(); Guard.prefs(app).edit().putLong("last", t - 120000).commit(); t -= 120000;
         post("Friend","Find tiger 4821",t,true); assertEquals("repost must not fire again", 2, chat.size());
         post("Friend","FINDTIGER4821",System.currentTimeMillis(),true); assertEquals("second command must work", 3, chat.size());
@@ -88,13 +88,13 @@ public class SimTest {
         minutes(2); minutes(2); assertEquals("quiet while still", 5, chat.size());
         minutes(6); assertEquals(6, chat.size()); assertTrue(chat.get(5).startsWith("Not moving"));
         for (int k=0;k<60;k++) { move(41+k*0.01); minutes(1); }
-        assertTrue(chat.get(chat.size()-1).startsWith("Live updates ended")); assertTrue(shadowOf(c.get()).isStoppedBySelf());
+        assertTrue(chat.get(chat.size()-1).startsWith("Updates ended")); assertTrue(shadowOf(c.get()).isStoppedBySelf());
         System.out.println("LIVE "+chat.size()+" messages in an hour; longest "+chat.stream().mapToInt(String::length).max().getAsInt()+" chars\n"+chat.get(3)+"\n"+log());
         c.destroy(); assertFalse(LiveService.running);
     }
     @Test public void stopByText() {
         LiveService.running = true; post("Friend","Stop tiger4821",System.currentTimeMillis(),true);
-        assertEquals(1, chat.size()); assertTrue(chat.get(0).startsWith("Live updates stopped")); assertNotNull(shadowOf(app).getNextStoppedService());
+        assertEquals(1, chat.size()); assertTrue(chat.get(0).startsWith("Updates stopped")); assertNotNull(shadowOf(app).getNextStoppedService());
     }
     @Test public void offlineTextArrivesHoursLater() { post("Friend","find tiger4821",System.currentTimeMillis()-5*3600000L,true); assertTrue(log().contains("Screen locked")); }
     @Test public void pinOnlyAndGuessLimit() {

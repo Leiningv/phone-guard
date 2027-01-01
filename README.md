@@ -4,6 +4,10 @@ Android app for a missing phone. Text `FIND` and your PIN to it from any phone. 
 
 It works with SMS, and with RCS chats in Google Messages and Samsung Messages. It can't answer while the phone is off or has no signal.
 
+## Install
+
+Download [`PhoneGuard.apk`](PhoneGuard.apk) and open it on the phone. After that, it updates itself.
+
 ## Build
 
     sh build.sh
@@ -19,7 +23,7 @@ The signing key (`phoneguard.keystore`) goes next to this folder and is **not in
 
 ## Release an update
 
-1. Raise `--version-code` and `--version-name` in `build.sh`, then build.
-2. Put `PhoneGuard.apk` and `latest.json` (`versionCode`, `versionName`, `notes`, `sha256`) in the public `phone-guard-releases` repo.
+1. Raise `--version-code` and `--version-name` in `build.sh`, then build and run the tests.
+2. Copy `out/PhoneGuard.apk` here and update `latest.json` (`versionCode`, `versionName`, `notes`, `sha256`), then push to `main`.
 
-The app checks that file when it opens and once a day.
+The app checks `latest.json` when it opens and once a day.

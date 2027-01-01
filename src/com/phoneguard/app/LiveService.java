@@ -45,13 +45,13 @@ public class LiveService extends Service implements LocationListener {
         @Override public void run() {
             long now = SystemClock.elapsedRealtime();
             if (now >= endsAt) {
-                send("Live updates ended after 1 hour. Text the code again for more.");
+                send("Updates ended. Text again for more.");
                 stopSelf();
                 return;
             }
             boolean moved = latest != null && (lastSent == null || latest.distanceTo(lastSent) > 40);
             if (moved || now - sentAt >= STILL_MS) {
-                send(Guard.describe(moved ? "Live" : "Not moving", latest) + " Battery " + Guard.battery(LiveService.this) + "%");
+                send(Guard.describe(moved ? "Live" : "Not moving", latest) + " " + Guard.battery(LiveService.this) + "%");
                 lastSent = latest;
                 sentAt = now;
             }

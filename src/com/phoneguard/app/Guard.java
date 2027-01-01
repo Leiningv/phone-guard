@@ -78,7 +78,7 @@ final class Guard {
         if (Command.stops(body, code)) {
             if (LiveService.running) {
                 c.stopService(new Intent(c, LiveService.class));
-                replier.send("Live updates stopped. The phone stays locked.");
+                replier.send("Updates stopped");
             }
             return false;
         }
@@ -111,8 +111,8 @@ final class Guard {
         if (!locked) log(c, "Could not lock the screen");
         notifyUser(c);
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
-        replier.send((locked ? "Phone locked." : "Could not lock.") + " Battery " + battery(c) + "%. "
-                + describe("Last known", lastKnown(lm)));
+        replier.send((locked ? "Locked" : "NOT locked") + ", " + battery(c) + "%. "
+                + describe("Last seen", lastKnown(lm)));
         requestFresh(c, lm, replier, timeout, done);
     }
 
@@ -168,17 +168,17 @@ final class Guard {
                 finished[0] = true;
                 lm.removeUpdates(listener);
                 log(c, "No current location found");
-                replier.send("No current location yet. Still trying.");
+                replier.send("Still looking for location");
                 done.run();
             }
         }, timeout);
     }
 
     static String describe(String label, Location l) {
-        if (l == null) return label + ": location unavailable.";
+        if (l == null) return label + ": no location yet";
         long minutes = (SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos()) / 60000000000L;
-        return String.format(Locale.US, "%s (%d min old, within %dm): https://maps.google.com/?q=%.6f,%.6f",
-                label, minutes, Math.round(l.getAccuracy()), l.getLatitude(), l.getLongitude());
+        return String.format(Locale.US, "%s%s: https://maps.google.com/?q=%.5f,%.5f",
+                label, minutes > 0 ? " (" + minutes + " min ago)" : "", l.getLatitude(), l.getLongitude());
     }
 
     static int battery(Context c) {
