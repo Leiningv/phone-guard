@@ -1,6 +1,6 @@
 {
-  "versionCode": 9,
-  "versionName": "2.5",
-  "notes": "Freeze mode: the phone stays locked until you text UNLOCK and your code. No server; location comes by text.",
-  "sha256": "b560ad787751f10880d0e0ba5acc6d3b787a9b6c378e5a53808f4c3712210b04"
+  "versionCode": 10,
+  "versionName": "2.6",
+  "notes": "UNLOCK now also stops location sharing.",
+  "sha256": "1fe1ef44ba16a998b1298b5f4f4fb53655b5d9c16b830ed6440e6e3da8a13c07"
 }

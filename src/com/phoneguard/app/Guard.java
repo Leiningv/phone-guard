@@ -76,10 +76,12 @@ final class Guard {
             return false;
         }
         if (Command.unlocks(body, code)) {
-            boolean was = LockService.frozen(c);
+            boolean was = LockService.frozen(c) || LiveService.running;
             LockService.unfreeze(c);
-            log(c, was ? "Unlocked by " + how : "Unlock received (was not frozen)");
-            replier.send(was ? "Unlocked. The phone can be used again." : "The phone was not frozen.");
+            if (LiveService.running) c.stopService(new Intent(c, LiveService.class));
+            log(c, was ? "Unlocked by " + how + "; location sharing stopped" : "Unlock received (nothing was active)");
+            replier.send(was ? "Unlocked. Phone usable again and location sharing stopped."
+                    : "Nothing was active.");
             return false;
         }
         if (Command.stops(body, code)) {
